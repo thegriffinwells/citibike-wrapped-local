@@ -1,0 +1,17 @@
+*
+!.gitignore
+!README.md
+!package.json
+!package-lock.json
+!export.mjs
+!history.mjs
+!routes.mjs
+!test/
+!test/*.test.mjs
+!site/
+!site/*.html
+!site/*.css
+!site/*.js
+!site/wrapped/
+!site/wrapped/*.js
+!site/wrapped/*.d.ts

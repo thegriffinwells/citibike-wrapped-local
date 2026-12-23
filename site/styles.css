@@ -1,0 +1,518 @@
+:root {
+    /* Surfaces are solid: nothing here blurs the map behind it, so the
+       compositor never re-filters a backdrop while the map moves. */
+    /* Citi Bike's look: white surfaces, near-black ink, Citi Bike blue. */
+    --color-paper:    #ffffff;
+    --color-paper-2:  #f3f4f6;
+    --color-paper-3:  #e7e9ee;
+    --color-rule:     #e3e6eb;
+    --color-ink:      #0f1729;
+    --color-ink-2:    #465063;
+    --color-ink-3:    #7b8496;
+    --color-accent:   #2a55d1;
+    --color-focus:    #2a55d1;
+    --color-pin-rim:  #ffffff;
+    --color-scrim:    rgb(15 23 41 / 0.35);
+    --color-danger:   #d93025;
+    --color-ok:       #1f9d55;
+    --shadow-float:   0 2px 10px rgb(15 23 41 / 0.14), 0 0 0 1px rgb(15 23 41 / 0.04);
+    /* The ride-frequency ramp. Mirrors THERMAL in core.js. */
+    --heat-0: rgb(112 146 232);
+    --heat-1: rgb(78 118 228);
+    --heat-2: rgb(30 62 190);
+    --heat-3: rgb(6 18 92);
+
+    --font-body: "ABC Diatype Rounded", "Avenir Next", system-ui, sans-serif;
+    --font-mono: "ABC Diatype Rounded Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+    --text-xs: 0.8125rem;   /* 13 */
+    --text-sm: 0.9375rem;   /* 15 */
+    --text-md: 1.0625rem;   /* 17 */
+    --text-lg: 1.25rem;     /* 20 */
+    --text-stat: 1.875rem;  /* 30 */
+
+    --space-3xs: 0.25rem; --space-2xs: 0.5rem; --space-xs: 0.75rem;
+    --space-sm: 1rem; --space-md: 1.5rem;
+
+    --radius-ctl: 12px;
+    --radius-sheet: 18px;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --dur-short: 180ms;
+    --dur-sheet: 380ms;
+
+    --sidebar-w: 344px;
+    --ctl: 36px;
+    --row-h: 60px;          /* matches CFG.ROW_H in core.js */
+    --sheet-peek: calc(184px + env(safe-area-inset-bottom, 0px));
+}
+/* Narrowed to one pair, bike or station: the sheet peeks taller so the first
+   few rides show without opening it. */
+body.scoped { --sheet-peek: calc(292px + env(safe-area-inset-bottom, 0px)); }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: clip; }
+body {
+    font-kerning: normal; font-feature-settings: "kern" 1, "tnum" 0;
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: var(--text-sm);
+    line-height: 1.3;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.ctl {
+    width: var(--ctl); height: var(--ctl);
+    display: grid; place-items: center;
+    background: var(--color-paper); color: var(--color-ink-2);
+    border: 0; border-radius: 50%; box-shadow: var(--shadow-float);
+    transition: background var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out),
+                transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ctl:not(.sidebar-toggle):active { transform: scale(0.94); }
+.ctl svg {
+    width: 16px; height: 16px; pointer-events: none;
+    fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+/* Social-only chrome: sign-in dialog, sync pill, progress ring.
+   Colours and type come from the tokens in app.css. */
+
+/* While the connect dialog is up there is no ride data yet — hide the map
+   chrome so nothing competes with sign-in. */
+body.connecting .map-dock,
+body.connecting .sidebar,
+body.connecting .sidebar-toggle,
+body.connecting .focus-card,
+body.connecting .maplibregl-control-container,
+body.connecting #pull-ring,
+body.connecting #returning-controls { display: none !important; }
+
+.modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 10;
+    align-items: center; justify-content: center; padding: var(--space-sm);
+    background: var(--color-scrim);
+}
+.modal-card {
+    width: 100%; max-width: 400px;
+    padding: var(--space-md);
+    background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius-sheet);
+}
+.modal-card h2 { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.15; }
+.modal-sub { margin: var(--space-2xs) 0 var(--space-md); color: var(--color-ink-2); }
+.fld-label { display: block; margin-bottom: var(--space-2xs); color: var(--color-ink-2); font-size: var(--text-xs); }
+.fld {
+    width: 100%; height: 48px; padding: 0 var(--space-xs);
+    font: inherit; font-size: var(--text-md);
+    color: var(--color-ink); background: var(--color-paper-2);
+    border: 1px solid var(--color-rule); border-radius: var(--radius-ctl);
+    transition: border-color var(--dur-short) var(--ease-out);
+}
+.fld::placeholder { color: var(--color-ink-3); }
+@media (hover: hover) and (pointer: fine) { .fld:hover { border-color: var(--color-ink-3); } }
+.fld:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; border-color: transparent; }
+.fld-note { margin: var(--space-2xs) 0 0; color: var(--color-ink-3); font-size: var(--text-xs); }
+.fld-note-lead { margin: 0 0 var(--space-sm); color: var(--color-ink-2); font-size: var(--text-sm); }
+.fld-err { margin: var(--space-2xs) 0 0; color: var(--color-danger); font-size: var(--text-xs); }
+.modal-btn {
+    width: 100%; height: 48px; margin-top: var(--space-sm);
+    font-weight: 600; font-size: var(--text-md);
+    color: var(--color-paper); background: var(--color-ink);
+    border-radius: var(--radius-ctl);
+    transition: background var(--dur-short) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) { .modal-btn:hover { background: var(--color-accent); } }
+.modal-btn:active { transform: scale(0.97); }
+.modal-btn:disabled { background: var(--color-paper-3); color: var(--color-ink-3); cursor: default; transform: none; }
+.modal-link {
+    display: block; width: 100%; height: 44px; margin-top: var(--space-3xs);
+    color: var(--color-ink-2); text-decoration: underline; text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) { .modal-link:hover { color: var(--color-ink); } }
+
+/* Sync pill — top centre of the map, clear of every control stack. */
+/* Resync — top right of the map. */
+#returning-controls {
+    position: fixed; z-index: 2; top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    display: flex;
+}
+.pill {
+    height: var(--ctl); padding: 0 var(--space-sm);
+    background: var(--color-paper); color: var(--color-ink); font-weight: 500;
+    border: 0; border-radius: 999px; box-shadow: var(--shadow-float);
+    white-space: nowrap;
+    transition: background var(--dur-short) var(--ease-out), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) { .pill:hover { background: var(--color-paper-2); } }
+.pill:not(:disabled):active { transform: scale(0.97); }
+.pill.busy, .pill:disabled { color: var(--color-ink-2); cursor: default; background: var(--color-paper); }
+
+/* Progress ring — sits under the pill: a bike whose wheels are the ring. */
+#pull-ring {
+    position: fixed; z-index: 2; display: none;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    align-items: center; gap: 8px; height: var(--ctl); padding: 0 var(--space-sm);
+    font-weight: 500; color: var(--color-ink); white-space: nowrap;
+    background: var(--color-paper); border: 0; border-radius: 999px; box-shadow: var(--shadow-float);
+}
+/* the same bike, at the same size and place, as the Resync pill's */
+#pull-ring svg { flex: none; width: 20.6px; height: 14px; margin: 3px 0; overflow: visible; }
+#pull-ring .ring-bike { fill: var(--color-ink); }
+#pull-ring .ring-track { fill: none; stroke: var(--color-paper-3); stroke-width: 16; }
+#pull-ring .ring-arc {
+    fill: none; stroke: var(--color-accent); stroke-width: 16; stroke-linecap: round;
+    transform-box: fill-box; transform-origin: center; transform: rotate(-90deg);
+    transition: stroke-dashoffset 500ms var(--ease-out);
+}
+#pull-ring.spinning .ring-arc { animation: ring-spin 1s linear infinite; }
+#pull-ring .ring-center { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+#pull-ring .ring-count { font-size: inherit; font-weight: 500; line-height: 1; }
+#pull-ring .ring-sub { color: var(--color-ink-3); font-size: inherit; line-height: 1; }
+#pull-ring .ring-sub:empty { display: none; }
+#pull-ring.done .ring-sub { color: var(--color-ok); }
+#pull-ring.error { border-color: var(--color-danger); cursor: pointer; }
+#pull-ring.error .ring-arc { stroke: var(--color-danger); }
+#pull-ring.error .ring-sub { color: var(--color-danger); }
+@keyframes ring-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@media (prefers-reduced-motion: reduce) { #pull-ring.spinning .ring-arc { animation-duration: 4s; } }
+
+@media (max-width: 768px) {
+    #pull-ring { left: auto; }
+}
+
+/* Sync note under the title (only while something is happening). */
+.sync-note { flex-basis: 100%; margin: 0; color: var(--color-ink-2); font-size: var(--text-xs); line-height: 1.35; }
+.sync-note:empty { display: none; }
+@media (max-width: 768px) {
+    .sync-note { display: none; }
+    .sheet-open .sync-note { display: block; }
+}
+
+/* Account menu behind the ⋯ button: sign out, delete. */
+.ctl .i-dots { stroke-width: 2.4; }
+.account-menu {
+    position: absolute; z-index: 5; right: 0; top: calc(100% + 8px); width: 232px;
+    padding: 6px; overflow: hidden;
+    background: var(--color-paper); border: 0; border-radius: 16px;
+    box-shadow: 0 12px 32px rgb(15 23 41 / 0.18), 0 0 0 1px rgb(15 23 41 / 0.06);
+    transform-origin: top right;
+    transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style { .account-menu { opacity: 0; transform: scale(0.96); } }
+.account-menu[hidden] { display: none; }
+.account-menu p { margin: 0; padding: var(--space-2xs) var(--space-xs); color: var(--color-ink-3); font-size: var(--text-xs); }
+.account-menu button { display: block; width: 100%; height: 44px; padding: 0 var(--space-xs); text-align: left; border-radius: 10px; }
+@media (hover: hover) and (pointer: fine) { .account-menu button:hover { background: var(--color-paper-2); } }
+.account-menu button:active { background: var(--color-paper-3); }
+.account-menu #forget { color: var(--color-danger); }
+@media (max-width: 768px) {
+    /* The peeking sheet has no room below the button: open upward, over the map. */
+    .account-menu { top: auto; bottom: calc(100% + 8px); transform-origin: bottom right; }
+    .sheet-open .account-menu { bottom: auto; top: calc(100% + 8px); transform-origin: top right; }
+}
+
+/* Shareable slides — a row you swipe through, neighbours peeking in at the
+   sides so it's obvious there are more. */
+.wrapped {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    background: var(--color-paper);          /* solid: controls must be readable */
+}
+.wrapped-card { display: grid; gap: var(--space-xs); width: 100%; justify-items: center; }
+/* --slide-ar: the slides' shape, set from script (taller than 9:16 on a tall phone) */
+.wrapped { --slide-h: min(64dvh, 640px); --slide-ar: 9 / 16; }
+.wrapped-stage { position: relative; width: 100%; min-width: 0; }   /* min-width: the strip scrolls, it must not widen the card */
+.wrapped-strip {
+    display: flex; gap: 14px; align-items: center;
+    width: 100%; overflow-x: auto; scroll-snap-type: x mandatory;
+    scrollbar-width: none; overscroll-behavior-x: contain;
+    /* side padding so the first and last slide can sit in the middle */
+    padding: 6px calc(50% - var(--slide-h) * var(--slide-ar) / 2);
+}
+.wrapped-strip::-webkit-scrollbar { display: none; }
+.wrapped-slide {
+    position: relative; overflow: hidden;
+    flex: none; height: var(--slide-h); aspect-ratio: var(--slide-ar); scroll-snap-align: center;
+    border-radius: var(--radius-sheet); background: var(--color-paper-2);
+    opacity: 0.7; transform: scale(0.94);
+    transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
+    cursor: pointer;
+}
+.wrapped-slide img, .wrapped-slide canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wrapped-slide.is-current { opacity: 1; transform: none; }
+/* Photo or video, above the share buttons */
+.wrapped-format {
+    grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; padding: 3px;
+    background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 999px;
+}
+.wrapped-format[hidden] { display: none; }
+.wrapped-format button {
+    height: 34px; border-radius: 999px; color: var(--color-ink-2); font: 600 var(--text-sm)/1 var(--font-body);
+}
+.wrapped-format button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+.wrapped-actions .modal-btn:disabled { opacity: 0.6; cursor: progress; }
+.wrapped-status { margin: 0; text-align: center; color: var(--color-ink-2); }
+.wrapped-status:empty { display: none; }
+#wrapped-label { display: none; }
+.wrapped-nav { display: grid; gap: 2px; justify-items: center; color: var(--color-ink); font-size: var(--text-sm); }
+.wrapped-dots { display: flex; gap: 0; }
+.wrapped-dots button { width: 24px; height: 24px; display: grid; place-items: center; }
+.wrapped-dots button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--color-paper-3); }
+.wrapped-dots button[aria-current="true"]::before { background: var(--color-ink); }
+.wrapped-themes { display: flex; gap: var(--space-xs); justify-content: center; }
+.wrapped-themes button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--color-rule); }
+.wrapped-themes button[aria-pressed="true"] { border-color: var(--color-ink); outline: 2px solid var(--color-paper); outline-offset: -4px; }
+.wrapped-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2xs); width: min(100% - 2 * var(--space-sm), 360px); }
+.wrapped-actions .modal-btn { margin-top: 0; height: 44px; font-size: var(--text-sm); }
+.wrapped-actions .modal-link { grid-column: 1 / -1; height: 36px; margin: 0; }
+.modal-btn.is-quiet { background: var(--color-paper-2); color: var(--color-ink); border: 1px solid var(--color-rule); }
+@media (hover: hover) and (pointer: fine) { .modal-btn.is-quiet:hover { background: var(--color-paper-3); } }
+@media (prefers-reduced-motion: reduce) { .wrapped-slide { transition: none; } }
+body.connecting .wrapped { display: none; }
+
+/* Story mode: an opening card, then one slide at a time with a bar per slide
+   across its top edge. Tap to move on; the share controls come after the last. */
+.wrapped-hud, .wrapped-cover, .wrapped-skip { display: none; }
+.wrapped.is-story { --slide-h: min(78dvh, 760px); }
+.wrapped.is-story .wrapped-status { display: none; }
+.wrapped.is-story .wrapped-hud, .wrapped.is-story .wrapped-cover {
+    position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+    width: calc(var(--slide-h) * var(--slide-ar)); max-width: 100%;
+    border-radius: var(--radius-sheet);
+}
+.wrapped.is-story .wrapped-hud {
+    display: block; padding: 10px 10px 30px; color: #fff; pointer-events: none;
+    border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+.wrapped-progress { display: flex; gap: 4px; }
+.wrapped-progress i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
+.wrapped-progress b { display: block; width: 0; height: 100%; background: #fff; }
+.wrapped-hud-row {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs);
+    margin-top: 6px; font-size: var(--text-sm); font-weight: 600;
+}
+.wrapped-hud-row span { visibility: hidden; }      /* just the bars and the close button */
+.wrapped-hud-row button { flex: none; width: 36px; height: 36px; margin-right: -8px; display: grid; place-items: center; pointer-events: auto; }
+.wrapped-hud-row svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+.wrapped.is-story .wrapped-cover {
+    display: grid; align-content: center; justify-items: center; gap: calc(var(--slide-h) * 0.018);
+    /* side padding from the card's own width (a % here would follow the whole stage) */
+    height: var(--slide-h); padding: 0 calc(var(--slide-h) * var(--slide-ar) * 0.08);
+    justify-content: center;
+    background: #0b0b0c; color: #fff; text-align: center; cursor: pointer;
+    font-family: "ABC Diatype Rounded", "Helvetica Neue", Arial, sans-serif;   /* the slides' face */
+}
+.wc-eyebrow { font-size: calc(var(--slide-h) * 0.024); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.6; }
+.wc-title { font-size: calc(var(--slide-h) * 0.082); font-weight: 700; line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
+.wc-sub { font-size: calc(var(--slide-h) * 0.028); opacity: 0.7; }
+.wc-load { display: grid; justify-items: center; gap: 10px; position: absolute; left: 0; right: 0; bottom: 7%;
+    font-size: calc(var(--slide-h) * 0.022); opacity: 0.75; }
+#wrapped-percent { display: inline-block; min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.wc-load[hidden] { display: none; }
+.wc-load svg { width: calc(var(--slide-h) * 0.07); height: auto; overflow: visible; }
+.wl-bike { fill: #fff; }
+.wl-track { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 16; }
+.wl-arc { fill: none; stroke: #fff; stroke-width: 16; stroke-linecap: round; stroke-dasharray: 251.3; stroke-dashoffset: 176;
+    transform-box: fill-box; transform-origin: center; animation: ring-spin 1s linear infinite; }
+.wc-hint {
+    position: absolute; left: 0; right: 0; bottom: 7%;
+    font-size: calc(var(--slide-h) * 0.024); opacity: 0.6;
+    animation: wc-pulse 1.6s var(--ease-out) infinite alternate;
+}
+@keyframes wc-pulse { from { opacity: 0.35; } to { opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) { .wc-hint { animation: none; } }
+
+/* On a phone the story is the whole screen, like any other story: the slides
+   are drawn at the screen's own shape (see Wrapped's slideHeight). */
+@media (max-width: 600px) {
+    .wrapped.is-story { --slide-h: 100dvh; place-items: stretch; background: #000; }
+    .wrapped.is-story .wrapped-card { gap: 0; height: 100dvh; align-content: start; }
+    .wrapped.is-story .wrapped-stage, .wrapped.is-story .wrapped-strip { height: 100dvh; }
+    .wrapped.is-story .wrapped-strip { padding: 0; gap: 0; }
+    /* exactly the screen, whatever its shape: the picture covers it */
+    .wrapped.is-story .wrapped-slide { width: 100vw; height: 100dvh; aspect-ratio: auto; border-radius: 0; transform: none; }
+    .wrapped.is-story .wrapped-slide img, .wrapped.is-story .wrapped-slide canvas { object-fit: cover; }
+    .wrapped.is-story .wrapped-hud, .wrapped.is-story .wrapped-cover { top: 0; left: 0; transform: none; width: 100vw; border-radius: 0; }
+    .wrapped.is-story .wrapped-hud { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+    .wrapped.is-story .wrapped-skip {
+        position: fixed; z-index: 1; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        color: #fff; opacity: 0.75;
+    }
+}
+
+/* In a story the slides aren't a scrolling row at all: they sit in one stack
+   and cross-fade, so nothing can be half-scrolled or peek out from the sides.
+   Behind them, black. While the cover is up the stack is hidden outright. */
+.wrapped.is-story { background: #000; }
+.wrapped.is-story .wrapped-strip { display: grid; justify-content: center; overflow: hidden; padding-left: 0; padding-right: 0; }
+.wrapped.is-story .wrapped-slide {
+    grid-area: 1 / 1; opacity: 0; transform: none; cursor: pointer; pointer-events: none;
+    transition: opacity 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.wrapped.is-story .wrapped-slide.is-current { opacity: 1; pointer-events: auto; }
+.wrapped.is-armed .wrapped-strip { visibility: hidden; }
+.wrapped.is-story .wrapped-cover { background: #111113; }
+.wrapped.is-story .wrapped-nav,
+.wrapped.is-story .wrapped-themes,
+.wrapped.is-story .wrapped-actions { display: none; }
+.wrapped.is-story .wrapped-skip { display: block; width: auto; height: 36px; margin: 0; }
+
+/* The way into the slides, beside the map key. */
+.wrapped-btn {
+    position: fixed; z-index: 2; bottom: 12px;
+    left: calc(var(--sidebar-w) + (100vw - var(--sidebar-w)) / 2); transform: translateX(-50%);
+    height: 44px; padding: 0 22px;
+    background: var(--color-ink); color: #fff;
+    border: 0; border-radius: 999px; box-shadow: var(--shadow-float);
+    font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity var(--dur-short) var(--ease-out);
+}
+.wrapped-btn:active { transform: translateX(-50%) scale(0.97); }
+.sidebar-collapsed .wrapped-btn { left: 50%; }
+@media (max-width: 768px) {
+    .wrapped-btn { left: 50%; bottom: calc(var(--sheet-peek) + 12px); }
+}
+/* The account button: the rider's initials in a circle. */
+.avatar {
+    flex: none; width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--color-accent); color: #fff;
+    font: 600 var(--text-sm)/1 var(--font-body); letter-spacing: 0.02em;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.avatar:active { transform: scale(0.95); }
+.avatar[hidden] { display: none; }
+.avatar:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.account-menu .map-credit { margin-top: 8px; color: var(--color-ink-3); font-size: 12px; }
+.account-menu .map-credit a { color: inherit; }
+
+/* One sync control: the ring replaces the Resync pill while it is up. */
+body.ring-on #returning-controls { visibility: hidden; }
+.pill { display: inline-flex; align-items: center; gap: 8px; }
+.pill-bike { flex: none; width: 20px; height: 20px; fill: currentColor; }
+#pull-ring, .pill { font-size: var(--text-sm); line-height: 1; }
+.pill.busy .pill-bike { display: none; }
+
+/* The bike sits at the right end of both pills: the pill is pinned to the
+   right edge, so the bike stays exactly where it is when the words change. */
+.pill-bike, #pull-ring svg { order: 2; }
+
+/* The busy mark: the bike, wheels spinning, in the text's own colour. */
+.bike-loader { flex: none; width: 1.4em; height: 0.95em; overflow: visible; }
+.bl-bike { fill: currentColor; }
+.bl-track { fill: none; stroke: currentColor; stroke-opacity: 0.25; stroke-width: 16; }
+.bl-arc { fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round; stroke-dasharray: 251.3; stroke-dashoffset: 176;
+    transform-box: fill-box; transform-origin: center; animation: ring-spin 1s linear infinite; }
+.btn-busy { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; }
+.pill .bike-loader { order: 2; }
+
+/* Share screen: one shape for every control: 44px pills. */
+.wrapped-format { height: 44px; padding: 4px; border: 0; background: var(--color-paper-2); }
+.wrapped-format button { height: 100%; }
+.wrapped-actions .modal-btn { height: 44px; border-radius: 999px; }
+.wrapped-actions .modal-btn.is-quiet { border: 0; background: var(--color-paper-2); }
+.wrapped-themes button { border: 0; box-shadow: 0 0 0 1px rgb(15 23 41 / 0.12); }
+.wrapped-themes button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 4px var(--color-ink); outline: 0; }
+.wrapped-themes button[aria-busy="true"] { position: relative; }
+.wrapped-themes button[aria-busy="true"]::after {
+    content: ""; position: absolute; inset: 7px; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent;
+    animation: ring-spin 750ms linear 100ms infinite backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+    .wrapped-themes button[aria-busy="true"]::after {
+        animation: none; content: "•••"; inset: 0; border: 0; line-height: 32px; font-size: 12px;
+    }
+}
+
+/* Story: the close button sits well in from the corner. */
+.wrapped.is-story .wrapped-hud { padding: 14px 16px 30px; }
+.wrapped-hud-row { margin-top: 10px; }
+.wrapped-hud-row button { margin-right: 0; width: 40px; height: 40px; }
+.wrapped-hud-row svg { width: 20px; height: 20px; }
+@media (max-width: 600px) {
+    .wrapped.is-story .wrapped-hud { padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 30px; }
+}
+
+/* Seen already: a quiet pill in the corner instead of the centre button. */
+.wrapped-btn.is-seen {
+    left: auto; right: 12px; transform: none;
+    height: var(--ctl); padding: 0 var(--space-sm);
+    background: var(--color-paper); color: var(--color-ink);
+}
+.wrapped-btn.is-seen:active { transform: scale(0.97); }
+.sidebar-collapsed .wrapped-btn.is-seen { left: auto; }
+@media (max-width: 768px) { .wrapped-btn.is-seen { left: auto; right: 10px; } }
+
+/* Share screen: one action, and a close button in the corner. */
+.wrapped-actions .modal-btn { grid-column: 1 / -1; }
+.wrapped-exit {
+    position: absolute; z-index: 2; top: calc(14px + env(safe-area-inset-top, 0px)); right: 16px;
+    width: 40px; height: 40px; background: var(--color-paper-2); box-shadow: none;
+}
+.wrapped.is-story .wrapped-exit { display: none; }
+
+#delete-error:empty { display: none; }
+#delete-error { color: var(--color-danger); }
+#map-status {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+}
+
+#connect-modal {
+    background: rgb(236 244 255 / .18);
+    overflow-y: auto;
+    padding: 54px 16px;
+}
+#preview-rides {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; opacity: .76;
+}
+#connect-modal .modal-card {
+    position: relative; margin: auto; max-width: 402px;
+    padding: clamp(21px, 5vw, 32px); border-radius: 24px;
+    box-shadow: 0 18px 52px #102e641c, 0 4px 12px #102e640d;
+}
+.preview-brand {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 15px; font-weight: 600; color: #2051d5; margin-bottom: 18px;
+}
+.preview-brand svg { width: 28px; height: 28px; fill: currentColor; }
+.modal-card #modal-title {
+    font-size: clamp(32px, 9.6vw, 46px); line-height: 1.01; letter-spacing: -.042em;
+}
+#modal-title span { display: block; color: #2051d5; }
+#connect-modal .modal-sub { font-size: 17px; line-height: 1.35; margin: 12px 0 24px; text-wrap: balance; }
+#connect-modal .fld-label { font-size: 14px; font-weight: 600; }
+#connect-modal .modal-btn { background: #2051d5; margin-top: 12px; }
+#connect-modal .modal-btn:disabled { opacity: .7; color: white; }
+@media (hover:hover) { #connect-modal .modal-btn:hover { background: #163ca9; } }
+#send-otp-btn + .fld-note { margin-top: 16px; font-size: 12px; line-height: 1.45; }
+@media (max-height: 700px) {
+    #connect-modal { padding-block: 16px; }
+    #connect-modal .modal-card { padding: 20px; }
+    .modal-card #modal-title { font-size: 34px; }
+}
+
+body.connecting #map-status { display:none; }
+.preview-brand svg { order: 1; }
+
+.wrapped.is-story.has-bridge .wrapped-slide { transition: none; }
+body { display:grid; place-items:center; background:#eef3fc; overflow:auto; min-height:100dvh; }
+main { width:min(92vw,420px); padding:32px; border-radius:24px; background:white; box-shadow:0 15px 55px #16357714; }
+main strong, main span { color:#204bd9; }
+main h1 { font-size:clamp(38px,10vw,54px); line-height:1; letter-spacing:-.05em; margin:24px 0; }
+main p { line-height:1.5; color:#45516a; margin:18px 0; }
+main label { position:relative; display:grid; place-items:center; overflow:hidden; }
+main label:focus-within { outline:3px solid #6493ff; outline-offset:3px; }
+main input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
+main .modal-link { width:100%; }
+#result:empty { display:none; }

@@ -1,0 +1,11 @@
+{
+  "name": "citibike-wrapped-local",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "rides": "node export.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {"playwright-core": "1.58.2"}
+}

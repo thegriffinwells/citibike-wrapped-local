@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Citi Bike Wrapped · Local</title>
+<link rel="stylesheet" href="styles.css">
+<script src="ride-map.js" defer></script>
+<script type="module" src="local.js"></script>
+</head>
+<body>
+<main>
+  <strong>Citi Bike Wrapped · Local</strong>
+  <h1>Your year on<br><span>two wheels.</span></h1>
+  <p>Choose your ride history as a JSON file. Your rides stay in this tab. No sign-in or upload.</p>
+  <label class="modal-btn">Choose ride file<input type="file" accept=".json,application/json"></label>
+  <button class="modal-link" id="example">Try a sample year</button>
+  <p role="status" id="result"></p>
+  <button class="modal-btn" hidden id="show">View my Wrapped</button>
+</main>
+    <div class="wrapped" id="wrapped" hidden>
+        <button class="ctl wrapped-exit" id="wrapped-exit" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        <div class="wrapped-card" role="dialog" aria-modal="true" aria-label="Share your rides">
+            <p class="wrapped-status" id="wrapped-status"></p>
+            <div class="wrapped-stage">
+                <div class="wrapped-strip" id="wrapped-strip"></div>
+                <!-- Story mode: an opening card, then a bar per slide across the top. -->
+                <button class="wrapped-cover" id="wrapped-cover" hidden>
+                    <span class="wc-eyebrow" id="wrapped-cover-years"></span>
+                    <span class="wc-title" id="wrapped-cover-title">Your Citi Bike Wrapped</span>
+                    <span class="wc-sub" id="wrapped-cover-sub"></span>
+                    <span class="wc-load" id="wrapped-cover-load">
+                        <svg viewBox="-4 40 264 180" aria-hidden="true">
+                            <defs><mask id="wc-mask" maskUnits="userSpaceOnUse" x="-20" y="0" width="300" height="260">
+                                <rect x="-20" y="0" width="300" height="260" fill="#fff"/>
+                                <circle cx="48" cy="160" r="40" fill="none" stroke="#000" stroke-width="17"/>
+                                <circle cx="208" cy="160" r="40" fill="none" stroke="#000" stroke-width="17"/>
+                            </mask></defs>
+                            <circle class="wl-track" cx="48" cy="160" r="40"/><circle class="wl-track" cx="208" cy="160" r="40"/>
+                            <circle class="wl-arc" cx="48" cy="160" r="40"/><circle class="wl-arc" cx="208" cy="160" r="40"/>
+                            <path class="wl-bike" mask="url(#wc-mask)" d="M208,112a47.81,47.81,0,0,0-16.93,3.09L165.93,72H192a8,8,0,0,1,8,8,8,8,0,0,0,16,0,24,24,0,0,0-24-24H152a8,8,0,0,0-6.91,12l11.65,20H99.26L82.91,60A8,8,0,0,0,76,56H48a8,8,0,0,0,0,16H71.41L85.12,95.51,69.41,117.06a48.13,48.13,0,1,0,12.92,9.44l11.59-15.9L125.09,164A8,8,0,1,0,138.91,156l-30.32-52h57.48l11.19,19.17A48,48,0,1,0,208,112ZM80,160a32,32,0,1,1-20.21-29.74l-18.25,25a8,8,0,1,0,12.92,9.42l18.25-25A31.88,31.88,0,0,1,80,160Zm128,32a32,32,0,0,1-22.51-54.72L201.09,164A8,8,0,1,0,214.91,156L199.3,129.21A32,32,0,1,1,208,192Z"/>
+                        </svg>
+                        <span>Loading your year <span id="wrapped-percent">0%</span></span>
+                    </span>
+                    <span class="wc-hint" id="wrapped-cover-hint">Tap to start</span>
+                </button>
+                <div class="wrapped-hud">
+                    <div class="wrapped-progress" id="wrapped-progress" aria-hidden="true"></div>
+                    <div class="wrapped-hud-row">
+                        <span id="wrapped-hud-title">Citi Bike Wrapped</span>
+                        <button id="wrapped-x" aria-label="Close" title="Close">
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="wrapped-nav">
+                <span id="wrapped-label"></span>
+                <div class="wrapped-dots" id="wrapped-dots"></div>
+            </div>
+            <div class="wrapped-themes" id="wrapped-themes" aria-label="Colour"></div>
+            <div class="wrapped-actions">
+                <div class="wrapped-format" id="wrapped-format" role="group" aria-label="Share as">
+                    <button data-f="photo" aria-pressed="true">Photo</button>
+                    <button data-f="video" aria-pressed="false">Video</button>
+                </div>
+                <button class="modal-btn" id="wrapped-share">Download</button>
+                <button class="modal-link" id="wrapped-replay">Replay</button>
+            </div>
+        </div>
+    </div></body></html>
