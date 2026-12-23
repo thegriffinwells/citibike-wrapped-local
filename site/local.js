@@ -19,15 +19,40 @@ function readRide(row, index) {
     }
     if (ride.cents == null && /^\$?\d+(\.\d{1,2})?$/.test(row.total_charged))
         ride.cents = Math.round(Number(String(row.total_charged).replace('$','')) * 100);
-    geometry.geom(ride);
+
     return ride;
 }
 
-function load(rows) {
+async function fillRoutes(rides) {
+    const missing = rides.filter(r => !r.polyline && r.start_station && r.end_station && r.start_station !== r.end_station);
+    if (!missing.length) return 0;
+    result.textContent = 'Mapping rides locally…';
+    const worker = new Worker('./route-worker.js', {type:'module'});
+    try {
+        const lines = await new Promise((resolve, reject) => {
+            worker.onerror = reject;
+            worker.onmessageerror = reject;
+            worker.onmessage = ({data}) => {
+                if (data.failed) reject();
+                else if (data.lines) resolve(data.lines);
+                else result.textContent = 'Mapping rides locally… ' + data.done + ' of ' + missing.length;
+            };
+            worker.postMessage(missing.map(r=>[r.start_station,r.end_station]));
+        });
+        lines.forEach((line,i) => { if (line) missing[i].polyline = line; });
+        return lines.filter(Boolean).length;
+    } finally { worker.terminate(); }
+}
+
+async function load(rows) {
     if (!Array.isArray(rows) || !rows.length) throw Error('Choose a JSON array of rides.');
     const rides = rows.map(readRide).sort((a,b) => b.start_ms - a.start_ms);
+    let estimated = 0, failed = false;
+    try { estimated = await fillRoutes(rides); }
+    catch { failed = true; }
     const pairs = new Map(), docks = new Map();
     for (const r of rides) {
+        geometry.geom(r);
         const pair = JSON.stringify([r.start_station,r.end_station]);
         pairs.set(pair, (pairs.get(pair) || 0) + 1);
         if (r._g) {
@@ -42,7 +67,8 @@ function load(rows) {
     RM.drawable = rides.filter(r => r._g);
     RM.revision++;
     result.textContent = rides.length + ' rides · ' + RM.drawable.length + ' mapped. ' +
-        (RM.drawable.length ? '' : 'Add route polylines to see maps.');
+        (failed ? 'Offline routing failed. Reload the viewer and reopen your file.' :
+         estimated ? estimated + ' estimated locally.' : '');
     show.hidden = false;
 }
 
@@ -50,8 +76,12 @@ document.querySelector('input').onchange = async event => {
     const file = event.target.files[0];
     if (!file) return;
     show.hidden = true;
-    try { load(JSON.parse(await file.text())); }
+    const sample = document.querySelector('#example');
+    event.target.disabled = sample.disabled = true;
+    result.textContent = '';
+    try { await load(JSON.parse(await file.text())); }
     catch (error) { result.textContent = error instanceof SyntaxError ? 'Invalid JSON file.' : error.message; }
+    event.target.disabled = sample.disabled = false;
     event.target.value = '';
 };
 show.onclick = () => open();

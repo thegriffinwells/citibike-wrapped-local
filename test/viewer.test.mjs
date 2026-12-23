@@ -17,6 +17,11 @@ test('sample and file import render six slides offline and export a JPEG', async
  await r.fulfill({path:'site'+(u.pathname==='/'?'/index.html':u.pathname)});
  });
  await page.goto('http://localhost/');
+        assert.deepEqual(await page.evaluate(async () => {
+            const {nyDate, weather} = await import('/wrapped/stats.js');
+            const days = new Map([['2026-07-02',1], ['2026-01-29',2]]);
+            return [nyDate.format(Date.UTC(2026,0,1,2)),weather({days}),weather({days:new Map()})];
+        }), ['2025-12-31',{coldest:17,hottest:102,coldDay:'2026-01-29',hotDay:'2026-07-02'},null]);
  await page.click('#example');console.log(await page.textContent('#result'));
  await page.click('#show');
  await page.waitForFunction(()=>document.querySelectorAll('.wrapped-slide img[src^="blob:"]').length===6);
@@ -32,6 +37,18 @@ test('sample and file import render six slides offline and export a JPEG', async
  await page.waitForFunction(()=>document.querySelector('#result').textContent.includes('0 mapped'));
  await page.click('#show');
  await page.waitForFunction(()=>document.querySelectorAll('.wrapped-slide img[src^="blob:"]').length===6);console.log('stats only',await page.locator('.wrapped-slide img[src^="blob:"]').count());
+ await page.click('#wrapped-exit');
+ const pair = {start_ms:Date.UTC(2026,1,1),start_station:'Union Ave & N 12 St',end_station:'N 12 St & Bedford Ave'};
+ const ledger = [pair,pair,{...pair,end_station:pair.start_station},{...pair,end_station:'unknown'},
+                 {...pair,polyline:'odnwF~btbMo}@o}@'}];
+ await page.setInputFiles('input',{name:'stations.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(ledger))});
+ await page.waitForSelector('#show');
+ assert.match(await page.textContent('#result'),/3 mapped. 2 estimated locally/);
+ const lines = await page.evaluate(()=>RM.rides.map(r=>r.polyline));
+ assert.equal(lines[0],lines[1]);
+ assert.equal(lines[4],ledger[4].polyline);
+ await page.click('#show');
+ await page.waitForFunction(()=>document.querySelectorAll('.wrapped-slide img[src^="blob:"]').length===6);
  assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 });

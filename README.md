@@ -14,7 +14,7 @@ Open [the viewer](http://127.0.0.1:8194), choose **Try a sample year**, then **V
 
 ## Export your rides
 
-The optional exporter needs Node.js 22+, npm and Google Chrome. Review [export.mjs](export.mjs) and [history.mjs](history.mjs) before running. It uses the website's unofficial history interface, which can change. Tests use synthetic rides. A live account sign-in has not been verified for this version.
+The optional exporter needs Node.js 22+, npm and Google Chrome. Review [export.mjs](export.mjs) and [history.mjs](history.mjs) before running. It uses the website's unofficial history interface, which can change. Tests use synthetic rides. A rider has reported a successful live export.
 
 In a second terminal in the repo root, run
 
@@ -33,9 +33,29 @@ npm run rides
 - The file contains private trip times, stations, distances, durations, bike numbers and prices where available. It stays on disk until **you** delete it. Check backup and cloud sync settings. Don't post your JSON, screen recordings of login or unredacted logs in issues.
 - The viewer reads the selected file in the tab. It uses local scripts, system fonts and canvas drawing, with browser network connections blocked by its content security policy. There are no analytics, weather requests, remote tiles or hosted comparisons. Close the tab to clear the viewer. Check exported pictures for identifying stations before sharing.
 
-## Routes are optional
+## Add lines from your ride receipts
 
-The exporter gets trip records, not GPS traces. Without geometry, totals still work and route-dependent slides may be sparse. The sample uses synthetic geometry. The viewer draws lines only from supplied NYC-area precision-5 encoded `polyline` strings.
+Save individual Citi Bike or Lyft receipt emails as .eml or HTML files in a private folder outside the repo. With Python 3.10+ and New York time zone data installed, run
+
+```sh
+python3 receipts.py /path/to/rides.json /path/to/receipt-folder
+```
+
+Choose the new file ending in `.receipts.json` in the viewer. The original export stays unchanged. This optional step reads files locally without connecting to your inbox. It matches the receipt map line to a single trip within one minute, using the bike number or both station names. An existing path is never overwritten. Use individual receipts, since digests and some other formats have no usable map. A receipt line is not proof of a GPS recording.
+
+## Weather
+
+Daily NYC highs through December 22, 2026 are bundled for offline use. These are citywide highs for days you rode, not measurements at the time of a ride. Data from [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged into a Fahrenheit calendar starting January 1, 2013.
+
+## Automatic offline routes
+
+Open an existing export or a fresh one in the viewer. There is no need to sign in again or set up a routing server. A browser worker fills missing lines in memory, leaving your JSON and any supplied paths unchanged. Keep the local server running while opening the file. No station pairs leave your device.
+
+Each distinct ordered pair of known stations gets a cycling route estimate based on street direction and bike infrastructure. Repeated trips in the same direction share a route. Street coverage and heatmaps reflect those estimates. This does not reconstruct GPS or historical road conditions. Same-dock rides, unrecognized station names and unreachable pairs still count toward totals. The sample uses synthetic geometry.
+
+The bundled street network uses [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [BBBike New York](https://download.bbbike.org/osm/bbbike/NewYork/) (December 19, 2026 snapshot) and Citi Bike station locations. The derived network database is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). To rebuild with Python and the osmium package, run `python3 build_network.py NewYork.osm.pbf station_information.json` from this directory with a GBFS station snapshot.
+
+### Optional OSRM alternative
 
 For estimated routes, you can optionally run a **local** OSRM server with NYC cycling data on 127.0.0.1 port 5000. Supply a Citi Bike GBFS station information JSON file (a `data.stations` collection or an array of objects with `name`, `lat` and `lon`). Then run
 

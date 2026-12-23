@@ -5,6 +5,7 @@ export type Pt = [number, number];                  // [lng, lat]
 export interface Geom { n: number; coords: Pt[]; xy: Float32Array; cum: Float32Array; midX: number; x0: number; x1: number; y0: number; y1: number }
 
 export interface Ride {
+    polyline?: string;
     _id: number; _g?: Geom | null; _t?: number; _ts?: number;
     cents?: number | null; start_ms?: number; duration_ms?: number; distance_miles?: number;
     start_station?: string; end_station?: string; bike_number?: string;

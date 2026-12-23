@@ -17,7 +17,22 @@ export const PLACES = /** @type {[string, number][]} */ ([['Philadelphia', 80], 
     ['Beijing', 6840], ['Dubai', 6840], ['Tokyo', 6740], ['Seoul', 6880], ['Nairobi', 7360], ['Delhi', 7320],
     ['Mumbai', 7790], ['Cape Town', 7800], ['Hong Kong', 8050], ['Bangkok', 8660], ['Singapore', 9530],
     ['Sydney', 9930]]).sort((a, b) => a[1] - b[1]);
-export const nyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+// Keep ISO day keys even when the browser formats en-CA with slashes.
+import { highs } from './highs.js';
+const dayKeys = new Map();
+export const nyDate = {
+    /** @param {number} ms */
+    format(ms) {
+        const cached = dayKeys.get(ms);
+        if (cached) return cached;
+        const parts = Object.fromEntries(formatter.formatToParts(ms).map(p => [p.type, p.value]));
+        const key = [parts.year, parts.month, parts.day].join('-');
+        if (dayKeys.size >= 30000) dayKeys.clear();
+        dayKeys.set(ms, key);
+        return key;
+    }
+};
 export const num = (/** @type {number} */ n) => Math.round(n).toLocaleString();
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const nyHourFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' });
@@ -106,8 +121,12 @@ export const SERVICE_MILES = 1970;
 function distinctMiles(routes, tally) {
     const LAT = 0.00027, LNG = 0.000355;            // ~30 m at New York's latitude
     const seen = new Set();
+    const paths = new Set();
     let metres = 0;
     for (const r of routes) {
+        // Repeated commute paths add no new grid cells.
+        if (r.polyline && paths.has(r.polyline)) continue;
+        if (r.polyline) paths.add(r.polyline);
         const pts = r._g.coords, mine = [];
         for (let i = 1; i < pts.length; i++) {
             const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
@@ -233,6 +252,22 @@ function funFacts(list) {
         avgTime = `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
     }
     return { avgTime, intoManhattan, late: late ? nyTime.format(late.ms) : null };
+}
+
+// Daytime highs on ride dates, independent of routes and device location.
+const epoch = Date.UTC(2013, 0, 1);
+/** @param {string} day */
+const indexOfDay = day => (Date.parse(day + 'T00:00:00Z') - epoch) / 86400000;
+/** @param {Stats} s @returns {import('./types').Weather | null} */
+export function weather(s) {
+    let coldest = Infinity, hottest = -Infinity, coldDay = '', hotDay = '';
+    for (const day of s.days.keys()) {
+        const hi = highs[indexOfDay(day)];
+        if (!Number.isFinite(hi)) continue;
+        if (hi < coldest) { coldest = hi; coldDay = day; }
+        if (hi > hottest) { hottest = hi; hotDay = day; }
+    }
+    return coldDay ? { coldest: Math.round(coldest), hottest: Math.round(hottest), coldDay, hotDay } : null;
 }
 
 /** @param {string} name @param {Ride[]} list @returns {Pt | null} */

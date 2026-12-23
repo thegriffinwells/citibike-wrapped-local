@@ -15,3 +15,6 @@
 !site/wrapped/
 !site/wrapped/*.js
 !site/wrapped/*.d.ts
+!receipts.py
+!test/test_receipts.py
+!build_network.py

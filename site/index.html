@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Citi Bike Wrapped · Local</title>
 <link rel="stylesheet" href="styles.css">
 <script src="ride-map.js" defer></script>
@@ -18,6 +18,7 @@
   <button class="modal-link" id="example">Try a sample year</button>
   <p role="status" id="result"></p>
   <button class="modal-btn" hidden id="show">View my Wrapped</button>
+  <small>Route estimates use © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</small>
 </main>
     <div class="wrapped" id="wrapped" hidden>
         <button class="ctl wrapped-exit" id="wrapped-exit" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>

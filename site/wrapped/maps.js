@@ -33,6 +33,18 @@ function boundsOf(list) {
 const CITY = [[-74.06, 40.60], [-73.82, 40.84]];
 /** @param {import('./types').Stats} s @returns {Partial<Record<MapKey, Variant>>} */
 export function variants(s) {
+    // All six themes use identical route bounds for one stats revision.
+    const cached = byStats.get(s);
+    if (cached) return cached;
+    const result = computeVariants(s);
+    byStats.set(s, result);
+    return result;
+}
+
+/** @type {WeakMap<import('./types').Stats, Partial<Record<MapKey, Variant>>>} */
+const byStats = new WeakMap();
+/** @param {import('./types').Stats} s @returns {Partial<Record<MapKey, Variant>>} */
+function computeVariants(s) {
     // coldest first, so the streets ridden most are drawn on top, as on the main map
     const all = /** @type {Routed[]} */ (RM.rides.filter(r => r._g)).sort((x, y) => (x._t || 0) - (y._t || 0));
     if (!all.length) return {};

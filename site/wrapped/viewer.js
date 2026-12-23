@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { FONT, MONO, St, SITE, THEMES, W, use } from './state.js';
-import { MONTHS, SERVICE_MILES, buildStats, num } from './stats.js';
+import { MONTHS, SERVICE_MILES, buildStats, num, weather } from './stats.js';
 import { captureMap, has, keepOnly, shots } from './maps.js';
 import { SLIDES, bandFor, needs, slideTheme } from './slides.js';
 import { exportFrame } from './draw.js';
@@ -79,7 +79,7 @@ const Live = {
 const Bg = {
     cv: null, raf: 0, rec: null, i: -1,
     want(i) {
-        if (!videoType || !lastPaint || videos[i] || this.i === i || Story.on || Story.armed) return;
+        if (format !== 'video' || !videoType || !lastPaint || videos[i] || this.i === i || Story.on || Story.armed) return;
         this.stop();
         const { stats, wx } = lastPaint, slide = SLIDES[i], was = St.theme;
         let anim;
@@ -253,7 +253,7 @@ async function open(opts) {
     // can't be rendered at all, fall back to drawing the routes alone.
     const status = document.getElementById('wrapped-status');
     const ok = () => needs().every(([t, keys]) => has(t, keys));
-    let wx = null, painted = false;
+    let wx = weather(stats), painted = false;
     const refresh = (fromMap = false) => {
         if (token !== building || (changingColour && !fromMap)) return;
         if (!ok() && painted && !changingColour) return;       // mid colour change: wait for that colour's maps
@@ -542,6 +542,7 @@ function init() {
             const b = e.target.closest('button');
             if (!b || b.dataset.f === format) return;
             format = b.dataset.f;
+            if (format !== 'video') Bg.stop();
             actions();
         });
         document.getElementById('wrapped-dots').addEventListener('click', e => {
